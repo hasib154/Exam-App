@@ -1,0 +1,354 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Global Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwnerOfExisting() {
+      return isSignedIn() && existing().ownerId == request.auth.uid;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidColor(val) {
+      return val in ['indigo', 'emerald', 'amber', 'rose', 'sky', 'violet', 'teal', 'orange'];
+    }
+
+    function isValidStringList(listVal, minLen, maxLen) {
+      return listVal is list
+        && listVal.size() >= minLen
+        && listVal.size() <= maxLen
+        && (listVal.size() == 0 || listVal[0] is string);
+    }
+
+    // Entity Validation Blueprints (safe on both create and update, backwards-compatible with existing docs)
+    function isValidSubject(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'code', 'description', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'code', 'description', 'color', 'sortOrder', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidString(data.name, 1, 120)
+        && isValidString(data.code, 1, 32)
+        && isValidString(data.description, 0, 300)
+        && (!('color' in data) || isValidColor(data.color))
+        && (!('sortOrder' in data) || (data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChapter(data) {
+      return data.keys().hasAll(['ownerId', 'subjectId', 'name', 'code', 'description', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'subjectId', 'name', 'code', 'description',
+          'color', 'sortOrder', 'srsLevel', 'srsIntervalDays', 'nextReviewAtMs', 'reviewCount',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.subjectId)
+        && isValidString(data.name, 1, 160)
+        && isValidString(data.code, 1, 32)
+        && isValidString(data.description, 0, 400)
+        && (!('color' in data) || isValidColor(data.color))
+        && (!('sortOrder' in data) || (data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000))
+        && (!('srsLevel' in data) || (data.srsLevel is number && data.srsLevel >= 0 && data.srsLevel <= 20))
+        && (!('srsIntervalDays' in data) || (data.srsIntervalDays is number && data.srsIntervalDays >= 0 && data.srsIntervalDays <= 365))
+        && (!('nextReviewAtMs' in data) || (data.nextReviewAtMs is number && data.nextReviewAtMs >= 0))
+        && (!('reviewCount' in data) || (data.reviewCount is number && data.reviewCount >= 0 && data.reviewCount <= 10000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMaterial(data) {
+      return data.keys().hasAll([
+          'ownerId', 'subjectId', 'chapterId', 'title', 'sourceType',
+          'fileName', 'fileSizeBytes', 'summary', 'extractedText', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'subjectId', 'chapterId', 'scope', 'title', 'sourceType',
+          'fileName', 'fileSizeBytes', 'summary', 'extractedText', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.subjectId)
+        && isValidId(data.chapterId)
+        && (!('scope' in data) || data.scope in ['chapter', 'common'])
+        && isValidString(data.title, 1, 180)
+        && data.sourceType in ['pdf', 'image', 'text', 'note']
+        && isValidString(data.fileName, 0, 180)
+        && data.fileSizeBytes is number
+        && data.fileSizeBytes >= 0
+        && data.fileSizeBytes <= 20971520
+        && isValidString(data.summary, 0, 1500)
+        && isValidString(data.extractedText, 1, 60000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExamAttempt(data) {
+      return data.keys().hasAll([
+          'ownerId', 'subjectId', 'subjectName', 'chapterIds', 'chapterLabels',
+          'examType', 'difficulty', 'language', 'allocatedSeconds', 'timeSpentSeconds',
+          'totalQuestions', 'earnedScore', 'maxScore', 'percentage', 'overallFeedback',
+          'status', 'questions', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'subjectId', 'subjectName', 'chapterIds', 'chapterLabels',
+          'examType', 'difficulty', 'language', 'allocatedSeconds', 'timeSpentSeconds',
+          'totalQuestions', 'earnedScore', 'maxScore', 'percentage', 'overallFeedback',
+          'status', 'questions', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.subjectId)
+        && isValidString(data.subjectName, 1, 120)
+        && isValidStringList(data.chapterIds, 1, 30)
+        && isValidStringList(data.chapterLabels, 1, 30)
+        && data.examType in ['mcq', 'true_false', 'written', 'quiz', 'oral']
+        && data.difficulty in ['easy', 'medium', 'hard', 'adaptive']
+        && data.language in ['bn', 'en', 'auto']
+        && data.allocatedSeconds is number && data.allocatedSeconds >= 30 && data.allocatedSeconds <= 14400
+        && data.timeSpentSeconds is number && data.timeSpentSeconds >= 0 && data.timeSpentSeconds <= 14400
+        && data.totalQuestions is number && data.totalQuestions >= 1 && data.totalQuestions <= 70
+        && data.earnedScore is number && data.earnedScore >= 0 && data.earnedScore <= 1000
+        && data.maxScore is number && data.maxScore >= 1 && data.maxScore <= 1000
+        && data.percentage is number && data.percentage >= 0 && data.percentage <= 100
+        && isValidString(data.overallFeedback, 0, 3000)
+        && data.status == 'completed'
+        && data.questions is list
+        && data.questions.size() >= 1
+        && data.questions.size() <= 70
+        && data.questions[0] is map
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMistake(data) {
+      return data.keys().hasAll([
+          'ownerId', 'attemptId', 'subjectId', 'subjectName', 'chapterLabel',
+          'questionType', 'questionText', 'options', 'userAnswer', 'correctAnswer',
+          'explanation', 'status', 'reviewCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'attemptId', 'subjectId', 'subjectName', 'chapterLabel',
+          'questionType', 'questionText', 'options', 'userAnswer', 'correctAnswer',
+          'explanation', 'status', 'reviewCount',
+          'masteryScore', 'srsIntervalDays', 'srsEaseFactor', 'srsStreak',
+          'lastReviewedAtMs', 'nextReviewAtMs',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.attemptId)
+        && isValidId(data.subjectId)
+        && isValidString(data.subjectName, 1, 120)
+        && isValidString(data.chapterLabel, 0, 200)
+        && data.questionType in ['mcq', 'true_false', 'written', 'short_answer', 'oral']
+        && isValidString(data.questionText, 1, 2000)
+        && isValidStringList(data.options, 0, 6)
+        && isValidString(data.userAnswer, 0, 4000)
+        && isValidString(data.correctAnswer, 1, 4000)
+        && isValidString(data.explanation, 0, 4000)
+        && data.status in ['needs_review', 'mastered']
+        && data.reviewCount is number && data.reviewCount >= 0 && data.reviewCount <= 1000
+        && (!('masteryScore' in data) || (data.masteryScore is number && data.masteryScore >= 0 && data.masteryScore <= 100))
+        && (!('srsIntervalDays' in data) || (data.srsIntervalDays is number && data.srsIntervalDays >= 0 && data.srsIntervalDays <= 365))
+        && (!('srsEaseFactor' in data) || (data.srsEaseFactor is number && data.srsEaseFactor >= 1.3 && data.srsEaseFactor <= 3.0))
+        && (!('srsStreak' in data) || (data.srsStreak is number && data.srsStreak >= 0 && data.srsStreak <= 1000))
+        && (!('lastReviewedAtMs' in data) || (data.lastReviewedAtMs is number && data.lastReviewedAtMs >= 0))
+        && (!('nextReviewAtMs' in data) || (data.nextReviewAtMs is number && data.nextReviewAtMs >= 0))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. Subjects Collection
+    match /subjects/{subjectId} {
+      allow get: if isSignedIn() && isValidId(subjectId) && isOwnerOfExisting();
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(subjectId)
+        && isValidSubject(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(subjectId)
+        && isValidSubject(incoming())
+        && isOwnerOfExisting()
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'code', 'description', 'color', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['color', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['sortOrder', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(subjectId) && isOwnerOfExisting();
+    }
+
+    // 2. Chapters Collection (Master Gate: verifies parent subject exists & belongs to owner)
+    match /chapters/{chapterId} {
+      allow get: if isSignedIn() && isValidId(chapterId) && isOwnerOfExisting();
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(chapterId)
+        && isValidChapter(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/subjects/$(incoming().subjectId))
+        && get(/databases/$(database)/documents/subjects/$(incoming().subjectId)).data.ownerId == request.auth.uid;
+
+      allow update: if isVerifiedUser()
+        && isValidId(chapterId)
+        && isValidChapter(incoming())
+        && isOwnerOfExisting()
+        && incoming().ownerId == existing().ownerId
+        && incoming().subjectId == existing().subjectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'code', 'description', 'color', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['color', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['sortOrder', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['srsLevel', 'srsIntervalDays', 'nextReviewAtMs', 'reviewCount', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(chapterId) && isOwnerOfExisting();
+    }
+
+    // 3. Source Materials Collection (Master Gate: verifies parent chapter OR parent subject for __common__ sources)
+    match /materials/{materialId} {
+      allow get: if isSignedIn() && isValidId(materialId) && isOwnerOfExisting();
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(materialId)
+        && isValidMaterial(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (
+            incoming().chapterId == '__common__'
+            && (!('scope' in incoming()) || incoming().scope == 'common')
+            && exists(/databases/$(database)/documents/subjects/$(incoming().subjectId))
+            && get(/databases/$(database)/documents/subjects/$(incoming().subjectId)).data.ownerId == request.auth.uid
+          ) || (
+            incoming().chapterId != '__common__'
+            && (!('scope' in incoming()) || incoming().scope == 'chapter')
+            && exists(/databases/$(database)/documents/chapters/$(incoming().chapterId))
+            && get(/databases/$(database)/documents/chapters/$(incoming().chapterId)).data.ownerId == request.auth.uid
+            && get(/databases/$(database)/documents/chapters/$(incoming().chapterId)).data.subjectId == incoming().subjectId
+          )
+        );
+
+      allow update: if isVerifiedUser()
+        && isValidId(materialId)
+        && isValidMaterial(incoming())
+        && isOwnerOfExisting()
+        && incoming().ownerId == existing().ownerId
+        && incoming().subjectId == existing().subjectId
+        && incoming().chapterId == existing().chapterId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'summary', 'extractedText', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(materialId) && isOwnerOfExisting();
+    }
+
+    // 4. Exam Attempts Collection (Immutable historical record; terminal state locked)
+    match /examAttempts/{attemptId} {
+      allow get: if isSignedIn() && isValidId(attemptId) && isOwnerOfExisting();
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(attemptId)
+        && isValidExamAttempt(incoming())
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/subjects/$(incoming().subjectId))
+        && get(/databases/$(database)/documents/subjects/$(incoming().subjectId)).data.ownerId == request.auth.uid;
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser() && isValidId(attemptId) && isOwnerOfExisting();
+    }
+
+    // 5. Mistakes Collection (Master Gate: verifies parent examAttempt exists & belongs to owner; mastered is terminal)
+    match /mistakes/{mistakeId} {
+      allow get: if isSignedIn() && isValidId(mistakeId) && isOwnerOfExisting();
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(mistakeId)
+        && isValidMistake(incoming())
+        && incoming().status == 'needs_review'
+        && incoming().reviewCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/examAttempts/$(incoming().attemptId))
+        && get(/databases/$(database)/documents/examAttempts/$(incoming().attemptId)).data.ownerId == request.auth.uid
+        && get(/databases/$(database)/documents/examAttempts/$(incoming().attemptId)).data.subjectId == incoming().subjectId;
+
+      allow update: if isVerifiedUser()
+        && isValidId(mistakeId)
+        && isValidMistake(incoming())
+        && isOwnerOfExisting()
+        && existing().status != 'mastered'
+        && incoming().ownerId == existing().ownerId
+        && incoming().attemptId == existing().attemptId
+        && incoming().subjectId == existing().subjectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Record an SM-2 SRS recall evaluation while still needing review
+          (
+            incoming().status == 'needs_review'
+            && incoming().reviewCount == existing().reviewCount + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'reviewCount', 'masteryScore', 'srsIntervalDays', 'srsEaseFactor',
+              'srsStreak', 'lastReviewedAtMs', 'nextReviewAtMs', 'updatedAt'
+            ])
+          ) ||
+          // Action 2: Promote mistake to mastered (terminal state transition)
+          (
+            incoming().status == 'mastered'
+            && incoming().reviewCount >= existing().reviewCount
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'reviewCount', 'masteryScore', 'srsIntervalDays', 'srsEaseFactor',
+              'srsStreak', 'lastReviewedAtMs', 'nextReviewAtMs', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(mistakeId) && isOwnerOfExisting();
+    }
+  }
+}

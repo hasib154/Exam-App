@@ -1,0 +1,489 @@
+{
+  "entities": {
+    "Subject": {
+      "title": "Subject",
+      "description": "A customizable colorful academic subject created by a student.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated Firebase user UID who owns this subject."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name of the subject."
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "Subject code (e.g., PHY-101)."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300,
+          "description": "Optional short syllabus summary or note."
+        },
+        "color": {
+          "type": "string",
+          "enum": ["indigo", "emerald", "amber", "rose", "sky", "violet", "teal", "orange"],
+          "description": "Customizable color theme for the subject grid tile."
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "User-customizable display order index in the grid (0 to 10000)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the subject was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the subject was last updated."
+        }
+      },
+      "required": ["ownerId", "name", "code", "description", "createdAt", "updatedAt"]
+    },
+    "Chapter": {
+      "title": "Chapter",
+      "description": "A color-coded chapter with SRS spaced-repetition scheduling belonging to a subject.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated Firebase user UID."
+        },
+        "subjectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent subject document ID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Chapter title."
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "Chapter code (e.g., CH-01, PHY-2.1)."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400,
+          "description": "Optional chapter topics or notes."
+        },
+        "color": {
+          "type": "string",
+          "enum": ["indigo", "emerald", "amber", "rose", "sky", "violet", "teal", "orange"],
+          "description": "Customizable color theme for the chapter list box."
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "User-customizable display order index within the subject (0 to 10000)."
+        },
+        "srsLevel": {
+          "type": "number",
+          "description": "Spaced repetition mastery level (0 to 20)."
+        },
+        "srsIntervalDays": {
+          "type": "number",
+          "description": "Current SRS interval in days (0 to 365)."
+        },
+        "nextReviewAtMs": {
+          "type": "number",
+          "description": "Epoch milliseconds for the next scheduled SRS reminder."
+        },
+        "reviewCount": {
+          "type": "number",
+          "description": "Total completed SRS/exam reviews for this chapter."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["ownerId", "subjectId", "name", "code", "description", "createdAt", "updatedAt"]
+    },
+    "Material": {
+      "title": "Material",
+      "description": "Extracted study content from an uploaded PDF, image, text file, or study note under a chapter.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated Firebase user UID."
+        },
+        "subjectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent subject ID."
+        },
+        "chapterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent chapter ID, or '__common__' for a subject-wide common source material."
+        },
+        "scope": {
+          "type": "string",
+          "enum": ["chapter", "common"],
+          "description": "Whether this material belongs to a specific chapter or is a general/common source for the whole subject."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180,
+          "description": "Title of the source material."
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["pdf", "image", "text", "note"],
+          "description": "Origin type of the source material."
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 180,
+          "description": "Original filename if uploaded from disk."
+        },
+        "fileSizeBytes": {
+          "type": "number",
+          "description": "Original file size in bytes."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1500,
+          "description": "Concise summary of topics covered in this source material."
+        },
+        "extractedText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60000,
+          "description": "Extracted study notes, definitions, and formulas used for exam generation."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "subjectId",
+        "chapterId",
+        "title",
+        "sourceType",
+        "fileName",
+        "fileSizeBytes",
+        "summary",
+        "extractedText",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExamAttempt": {
+      "title": "ExamAttempt",
+      "description": "Permanent historical record of a completed timed exam attempt (supporting up to 60+ MCQ, 30-50 Quiz, Written Sets, Oral Viva, and Adaptive modes).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated Firebase user UID."
+        },
+        "subjectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Subject ID for this exam."
+        },
+        "subjectName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Snapshot of subject name at exam time."
+        },
+        "chapterIds": {
+          "type": "array",
+          "description": "Selected chapter IDs included in the exam (1 to 30)."
+        },
+        "chapterLabels": {
+          "type": "array",
+          "description": "Snapshot of selected chapter labels (code + name)."
+        },
+        "examType": {
+          "type": "string",
+          "enum": ["mcq", "true_false", "written", "quiz", "oral"],
+          "description": "Type of exam taken."
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["easy", "medium", "hard", "adaptive"],
+          "description": "Difficulty mode."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["bn", "en", "auto"],
+          "description": "Language of the exam."
+        },
+        "allocatedSeconds": {
+          "type": "number",
+          "description": "Timer duration allocated in seconds (30 to 14400)."
+        },
+        "timeSpentSeconds": {
+          "type": "number",
+          "description": "Actual time spent in seconds."
+        },
+        "totalQuestions": {
+          "type": "number",
+          "description": "Number of questions in the exam (1 to 70)."
+        },
+        "earnedScore": {
+          "type": "number",
+          "description": "Total marks earned (0 to 1000)."
+        },
+        "maxScore": {
+          "type": "number",
+          "description": "Maximum possible marks (1 to 1000)."
+        },
+        "percentage": {
+          "type": "number",
+          "description": "Percentage score from 0 to 100."
+        },
+        "overallFeedback": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 3000,
+          "description": "Summary diagnostic feedback for this attempt."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed"],
+          "description": "Terminal status of the archived attempt."
+        },
+        "questions": {
+          "type": "array",
+          "description": "Evaluated question-by-question results (1 to 70 items)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when submitted."
+        }
+      },
+      "required": [
+        "ownerId",
+        "subjectId",
+        "subjectName",
+        "chapterIds",
+        "chapterLabels",
+        "examType",
+        "difficulty",
+        "language",
+        "allocatedSeconds",
+        "timeSpentSeconds",
+        "totalQuestions",
+        "earnedScore",
+        "maxScore",
+        "percentage",
+        "overallFeedback",
+        "status",
+        "questions",
+        "createdAt"
+      ]
+    },
+    "Mistake": {
+      "title": "Mistake",
+      "description": "Permanent record of an exam mistake with SM-2 Spaced Repetition mastery tracking metrics.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated Firebase user UID."
+        },
+        "attemptId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Source exam attempt ID."
+        },
+        "subjectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Subject ID."
+        },
+        "subjectName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Snapshot of subject name."
+        },
+        "chapterLabel": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200,
+          "description": "Chapter code and name label."
+        },
+        "questionType": {
+          "type": "string",
+          "enum": ["mcq", "true_false", "written", "short_answer", "oral"],
+          "description": "Type of question missed."
+        },
+        "questionText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "The question prompt."
+        },
+        "options": {
+          "type": "array",
+          "description": "Multiple choice options if applicable (0 to 6 strings)."
+        },
+        "userAnswer": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 4000,
+          "description": "The student's submitted answer."
+        },
+        "correctAnswer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "description": "The correct or model answer."
+        },
+        "explanation": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 4000,
+          "description": "Detailed feedback explaining the mistake and concept."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["needs_review", "mastered"],
+          "description": "Review progression state; mastered is terminal."
+        },
+        "reviewCount": {
+          "type": "number",
+          "description": "Number of times the student reviewed this mistake."
+        },
+        "masteryScore": {
+          "type": "number",
+          "description": "Mastery level percentage from 0 to 100."
+        },
+        "srsIntervalDays": {
+          "type": "number",
+          "description": "SM-2 interval in days (0 to 365)."
+        },
+        "srsEaseFactor": {
+          "type": "number",
+          "description": "SM-2 ease factor (1.3 to 3.0)."
+        },
+        "srsStreak": {
+          "type": "number",
+          "description": "Consecutive successful active recall streak (0 to 1000)."
+        },
+        "lastReviewedAtMs": {
+          "type": "number",
+          "description": "Epoch ms of the most recent SRS evaluation."
+        },
+        "nextReviewAtMs": {
+          "type": "number",
+          "description": "Epoch ms for the next scheduled SRS reminder."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "attemptId",
+        "subjectId",
+        "subjectName",
+        "chapterLabel",
+        "questionType",
+        "questionText",
+        "options",
+        "userAnswer",
+        "correctAnswer",
+        "explanation",
+        "status",
+        "reviewCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/Subject" },
+      "description": "Student-owned customizable colorful academic subjects."
+    },
+    "/chapters/{chapterId}": {
+      "schema": { "$ref": "#/entities/Chapter" },
+      "description": "Color-coded chapters with SRS spaced repetition metadata linked to a parent subject."
+    },
+    "/materials/{materialId}": {
+      "schema": { "$ref": "#/entities/Material" },
+      "description": "Uploaded PDF/image/note extracted text linked to a parent chapter."
+    },
+    "/examAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/ExamAttempt" },
+      "description": "Immutable completed exam attempts supporting up to 60+ MCQ, 30-50 Quiz, Written Sets, Oral Viva, and Adaptive modes."
+    },
+    "/mistakes/{mistakeId}": {
+      "schema": { "$ref": "#/entities/Mistake" },
+      "description": "Permanent bank of exam mistakes with SM-2 spaced repetition mastery metrics."
+    }
+  }
+}

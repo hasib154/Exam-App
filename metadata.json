@@ -1,0 +1,6 @@
+{
+  "name": "Prostuti — Exam Preparation Studio",
+  "description": "A modern study assistant and exam preparation workspace with customizable colorful subject grids, large colorful chapter boxes, PDF and note uploads, graphical performance tracking, SRS reminders, adaptive difficulty exams, oral Speech-to-Text viva tests, instant AI auto-grading, and permanent Firestore history.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
